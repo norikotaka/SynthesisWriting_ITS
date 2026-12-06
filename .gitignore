@@ -1,14 +1,28 @@
-.env
-.env.*
-!.env.example
-.streamlit/secrets.toml
-logs/
-data/
-*.sqlite
-*.sqlite3
+
+# Python cache
 __pycache__/
 *.py[cod]
+
+# Virtual environments
 .venv/
 venv/
+env/
+
+# API keys and credentials
+.streamlit/secrets.toml
+keys.py
+.env
+
+# Generated session logs
+sessions/*
+!sessions/README.md
+!sessions/example_session.jsonl
+!sessions/.gitkeep
+
+# Operating system files
 .DS_Store
-*.pyc
+Thumbs.db
+
+# IDE settings
+.vscode/
+.idea/
