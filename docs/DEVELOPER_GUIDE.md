@@ -10,8 +10,6 @@ The current implementation focuses on teaching students how to identify the hier
 
 The main purpose of this project is to develop a framework for investigating how different feedback designs can support students' understanding and reasoning.
 
-The original project proposal is available in `project_spec.pdf`. This document describes the final implementation rather than the original specifications.
-
 ## 2. Final Implementation Specifications
 
 The following features are implemented in the current version:
@@ -545,7 +543,7 @@ The logs are stored on the machine running the application.
 
 When running locally, developers can access the files directly from the `logs/` folder.
 
-When running on Streamlit Community Cloud, the logs are stored on the server. They are not directly accessible to regular users and may not persist after server restarts.
+When running on Streamlit Community Cloud, the logs are stored on the server. They are not directly accessible to regular users.
 
 The current implementation records when C4 personalized feedback is ready but does not record the actual generated C4 feedback text.
 
@@ -616,7 +614,6 @@ For local development, the API key is stored in `.streamlit/secrets.toml`.
 
 The actual API key must not be included in the GitHub repository.
 
-The development container includes preview-specific CORS and XSRF configuration. These settings should be reviewed before using the container configuration for a public production server.
 
 ### Changing the LLM Model
 
