@@ -40,10 +40,17 @@ hr {border-color:#333}
 .stButton > button[kind="primary"] p {color:#111!important}
 .stButton > button[kind="secondary"] p {color:#f0f0f0!important}
 </style>''', unsafe_allow_html=True)
+# Load the public demo curriculum relative to this source file.
 COURSE=json.loads((Path(__file__).parent/'modules'/'course.json').read_text(encoding='utf-8'))
 PARTS=COURSE['parts']
 
+# Streamlit reruns this script on interactions; session state preserves progress.
 def init(condition):
+    """Initialize a new demonstration session and record its start.
+
+    Args:
+        condition (int): Practice feedback condition, from 1 to 4.
+    """
     st.session_state.update(pid=str(uuid.uuid4()), condition=condition, started=True,
       part=0, view='instruction', instruction_done=[False]*3, practice_indices=[0]*3,
       submitted=False, selection=None, sentence=None, reasoning='', instruction_reply=None,
@@ -51,9 +58,23 @@ def init(condition):
     track('session_started')
 
 def track(name,**details):
+    """Record an interaction using the active session identifier.
+
+    Args:
+        name (str): Event name.
+        **details: Additional JSON-serializable event fields.
+    """
     log_event(st.session_state.pid,st.session_state.condition,name,**details)
 
 def go(view):
+    """Switch views and rerun the application.
+
+    Args:
+        view (str): Target view (instruction, practice, or test).
+
+    Note:
+        Navigation away from the test is blocked once it starts.
+    """
     if st.session_state.get('test_started') and view != 'test':
         return
     if view == 'test':
@@ -62,6 +83,8 @@ def go(view):
     st.rerun()
 
 def next_item():
+    """Advance practice, reset answer state, and move to the next part or test.
+    """
     s=st.session_state
     s.practice_indices[s.part]+=1
     s.submitted=False;s.selection=None;s.sentence=None;s.reasoning='';s.personalized='' 
@@ -75,15 +98,43 @@ def next_item():
     st.rerun()
 
 def answer_key(item):
+    """Format the authoritative answer for a practice item.
+
+    Args:
+        item (dict): Practice item with one-based answer indices.
+
+    Returns:
+        str: Human-readable answer label.
+    """
     if item['kind']=='sentence':return f"Sentence {item['correct_sentence']}"
     return f"Paragraph {item['correct_paragraph']}, Sentence {item['correct_sentence']}"
 
 def selected_correct(item):
+    """Compare the active selection against the practice answer key.
+
+    Args:
+        item (dict): Sentence or paragraph practice item.
+
+    Returns:
+        bool: Whether all required selections are correct.
+    """
     s=st.session_state
     if item['kind']=='sentence':return s.selection==item['correct_sentence']
     return s.selection==item['correct_paragraph'] and s.sentence==item['correct_sentence']
 
 def select_buttons(title, options, selected, key_prefix, disabled=False):
+    """Render numbered choices and preserve the selected option.
+
+    Args:
+        title (str): Choice group heading.
+        options (list): Display strings.
+        selected (int | None): Current one-based selection.
+        key_prefix (str): Unique widget key prefix.
+        disabled (bool): Whether choices are read-only.
+
+    Returns:
+        int | None: Updated or previous selection.
+    """
     st.markdown('**' + title + '**')
     clicked = None
     # Always create every button, even when one is clicked.
@@ -111,9 +162,22 @@ def select_buttons(title, options, selected, key_prefix, disabled=False):
     return selected
 
 def get_sentences(text):
+    """Split a paragraph into selectable sentences using punctuation.
+
+    Args:
+        text (str): Paragraph text.
+
+    Returns:
+        list[str]: Nonempty sentence strings.
+
+    Note:
+        This heuristic is not a general-purpose sentence tokenizer.
+    """
+    # GOTCHA: abbreviations and unusual punctuation may split incorrectly.
     import re
     return [x.strip() for x in re.split(r'(?<=[.!?])\s+(?=[A-Z“])',text) if x.strip()]
 
+# Landing page: choose a demonstration condition before creating state.
 if not st.session_state.get('started'):
     st.title('SourceWrite')
     st.subheader('Core Intention and the Deletion Test')
@@ -292,6 +356,7 @@ if s.view=='instruction':
                 track('instruction_completed', part=s.part+1)
             go('practice')
 
+# Practice feedback varies by condition; correctness is always rule-based.
 elif s.view=='practice':
     index=s.practice_indices[s.part]
     if index>=len(part['practice']):
@@ -326,6 +391,7 @@ elif s.view=='practice':
         ready=s.selection is not None and (item['kind']=='sentence' or s.sentence is not None) and (s.condition not in (3,4) or bool(s.reasoning.strip()))
         if st.button('Done',type='primary',disabled=not ready,key=f'done_{item["id"]}'):
             correct=selected_correct(item)
+            # GOTCHA: retrying after an API failure can log the answer twice.
             track('practice_answer',part=s.part+1,item=item['id'],selection=s.selection,sentence=s.sentence,reasoning=s.reasoning,correct=correct)
             if s.condition==4:
                 key=st.secrets.get('GROQ_API_KEY','')
@@ -420,6 +486,14 @@ elif s.view=='test':
         st.divider()
 
     def answered(item):
+        """Check whether a knowledge-test item has all required responses.
+
+        Args:
+            item (dict): Test item definition.
+
+        Returns:
+            bool: Whether the response is complete, not whether it is correct.
+        """
         value = s.test_answers.get(item['id'])
         if item['kind'] == 'paragraph':
             return isinstance(value, dict) and value.get('paragraph') is not None and value.get('sentence') is not None
