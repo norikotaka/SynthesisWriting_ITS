@@ -1,4 +1,3 @@
-
 # Python cache
 __pycache__/
 *.py[cod]
@@ -8,21 +7,16 @@ __pycache__/
 venv/
 env/
 
-# API keys and credentials
+# API keys and local credentials
 .streamlit/secrets.toml
 keys.py
 .env
+.env.*
+!.env.example
 
-# Generated session logs
-sessions/*
-!sessions/README.md
-!sessions/example_session.jsonl
-!sessions/.gitkeep
+# Automatically generated interaction logs
+logs/
 
 # Operating system files
 .DS_Store
 Thumbs.db
-
-# IDE settings
-.vscode/
-.idea/
